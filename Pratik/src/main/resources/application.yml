@@ -1,0 +1,61 @@
+server:
+  port: 8085
+  address: 0.0.0.0
+
+spring:
+  application:
+    name: coaching-erp-backend
+  datasource:
+    url: jdbc:mysql://localhost:3306/coaching_erp?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    username: root
+    password: root
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        format_sql: true
+        jdbc:
+          time_zone: UTC
+    database-platform: org.hibernate.dialect.MySQL8Dialect
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+
+logging:
+  level:
+    root: INFO
+    com.coachingerp: INFO
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+app:
+  jwt:
+    secret: VGhpc0lzQVN1ZmZpY2llbnRseUxvbmdCYXNlNjRTZWNyZXRGb3JKV1RBbmRTcHJpbmdCb290
+    access-token-expiration: 15m
+    refresh-token-expiration: 7d
+  biometric:
+    enabled: false
+    table-name: dbo.AttLogs
+    poll-interval: 5
+    batch-size: 150
+    datasource:
+      url: jdbc:sqlserver://localhost:1433;databaseName=etimetracklite1;encrypt=true;trustServerCertificate=true
+      username: sa
+      password: eSSL#2026
+#      eSSL#2026
+      driver-class-name: com.microsoft.sqlserver.jdbc.SQLServerDriver
+  firebase:
+    credentials-path: ${FIREBASE_CREDENTIALS_PATH:D:/deliver/backend1/firebase/pratikerp-5055a-firebase-adminsdk-fbsvc-a0919c84f1.json}
+  bootstrap:
+    admin-username: admin@coachingerp.com
+    admin-password: Admin@123
+
