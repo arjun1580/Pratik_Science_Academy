@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/exams")
+@RequestMapping("/api/exams/results")
 @RequiredArgsConstructor
 @PreAuthorize("hasRole('STUDENT')")
 public class StudentExamController {
@@ -23,7 +23,7 @@ public class StudentExamController {
     private final ExamService examService;
     private final EntityLookupService lookupService;
 
-    @GetMapping
+    @GetMapping()
     public ResponseEntity<ApiResponse<List<StudentExamResultResponse>>> list() {
         Long studentId = lookupService.studentByUserId(SecurityUtils.currentUser().getId()).getId();
         return ResponseEntity.ok(ApiResponse.<List<StudentExamResultResponse>>builder()

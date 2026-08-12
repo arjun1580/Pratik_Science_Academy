@@ -15,6 +15,8 @@ public class BiometricAttendanceProperties {
     private int batchSize = 15;
     private final DataSource datasource = new DataSource();
 
+
+
     @Getter
     @Setter
     public static class DataSource {

@@ -7,10 +7,8 @@ import com.coachingerp.dashboard.dto.AdminDashboardResponse;
 import com.coachingerp.dashboard.dto.AttendanceSummary;
 import com.coachingerp.dashboard.dto.FeeSummary;
 import com.coachingerp.dashboard.dto.StudentDashboardResponse;
-import com.coachingerp.dashboard.dto.TeacherDashboardResponse;
 import com.coachingerp.entity.Role;
 import com.coachingerp.exam.ExamService;
-import com.coachingerp.exam.dto.ExamResponse;
 import com.coachingerp.exam.dto.StudentExamResultResponse;
 import com.coachingerp.repository.AnnouncementRepository;
 import com.coachingerp.repository.BatchRepository;
@@ -18,7 +16,6 @@ import com.coachingerp.repository.FeePaymentRepository;
 import com.coachingerp.repository.StudentAttendanceRepository;
 import com.coachingerp.repository.StudentFeeRepository;
 import com.coachingerp.repository.StudentRepository;
-import com.coachingerp.repository.TeacherRepository;
 import com.coachingerp.repository.UserRepository;
 import com.coachingerp.service.EntityLookupService;
 import java.math.BigDecimal;
@@ -56,13 +53,6 @@ public class DashboardService {
                 totalAssigned.subtract(totalCollected),
                 attendanceRepository.countByAttendanceDate(LocalDate.now())
         );
-    }
-
-    @Transactional(readOnly = true)
-    public TeacherDashboardResponse teacherDashboard(Long userId) {
-        long attendanceCount = attendanceRepository.countByAttendanceDate(LocalDate.now());
-        List<ExamResponse> exams = examService.examsByTeacher(userId).stream().limit(5).toList();
-        return new TeacherDashboardResponse(examService.assignedStudents(userId), attendanceCount, exams);
     }
 
     @Transactional(readOnly = true)

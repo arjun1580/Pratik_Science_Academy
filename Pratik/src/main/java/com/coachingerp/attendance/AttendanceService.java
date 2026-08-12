@@ -7,15 +7,13 @@ import com.coachingerp.attendance.dto.AttendanceResponse;
 import com.coachingerp.attendance.dto.AttendanceUpdateRequest;
 import com.coachingerp.entity.Student;
 import com.coachingerp.entity.StudentAttendance;
-import com.coachingerp.entity.Teacher;
 import com.coachingerp.exception.BusinessException;
 import com.coachingerp.notification.FirebaseNotificationService;
 import com.coachingerp.repository.StudentAttendanceRepository;
 import com.coachingerp.repository.StudentDeviceTokenRepository;
-import com.coachingerp.repository.TeacherRepository;
 import com.coachingerp.service.EntityLookupService;
-import java.util.List;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -29,38 +27,52 @@ import java.time.LocalDateTime;
 @RequiredArgsConstructor
 public class AttendanceService {
 
+    private static final String STATUS_PRESENT = "PRESENT";
+    private static final String STATUS_ABSENT = "ABSENT";
+
     private final StudentAttendanceRepository attendanceRepository;
     private final StudentDeviceTokenRepository tokenRepository;
-    private final TeacherRepository teacherRepository;
     private final EntityLookupService lookupService;
     private final FirebaseNotificationService notificationService;
 
     @Transactional
-    public AttendanceResponse punchIn(Long teacherUserId, AttendancePunchInRequest request) {
-        attendanceRepository.findByStudentIdAndAttendanceDate(request.studentId(), request.attendanceDate())
-                .ifPresent(record -> {
-                    throw new BusinessException("Attendance already marked for this student and date");
+    public AttendanceResponse punchIn(AttendancePunchInRequest request) {
+        Student student;
+        StudentAttendance attendance = attendanceRepository.findByStudentIdAndAttendanceDate(request.studentId(), request.attendanceDate())
+                .orElseGet(() -> {
+                    Student createdStudent = lookupService.student(request.studentId());
+                    StudentAttendance created = new StudentAttendance();
+                    created.setStudent(createdStudent);
+                    created.setAttendanceDate(request.attendanceDate());
+                    return created;
                 });
-        Student student = lookupService.student(request.studentId());
-        Teacher teacher = lookupService.teacherByUserId(teacherUserId);
-        StudentAttendance attendance = new StudentAttendance();
-        attendance.setStudent(student);
+        student = attendance.getStudent() != null ? attendance.getStudent() : lookupService.student(request.studentId());
+
+        if (attendance.getPunchInTime() != null && STATUS_PRESENT.equalsIgnoreCase(resolveStatus(attendance))) {
+            throw new BusinessException("Attendance already marked for this student and date");
+        }
+
+        if (attendance.getStudent() == null) {
+            attendance.setStudent(lookupService.student(request.studentId()));
+        }
         attendance.setAttendanceDate(request.attendanceDate());
         attendance.setPunchInTime(request.punchInTime());
-        attendance.setRemarks(request.remarks());
-        attendance.setMarkedByTeacher(teacher);
+        attendance.setPunchOutTime(null);
+        attendance.setRemarks(STATUS_PRESENT);
         StudentAttendance saved = attendanceRepository.save(attendance);
         notificationService.sendAttendancePunchIn(student, tokenRepository.findByStudentId(student.getId()));
         return toResponse(saved);
     }
 
     @Transactional
-    public AttendanceResponse punchOut(Long teacherUserId, AttendancePunchOutRequest request) {
+    public AttendanceResponse punchOut(AttendancePunchOutRequest request) {
         StudentAttendance attendance = attendanceRepository.findByStudentIdAndAttendanceDate(request.studentId(), request.attendanceDate())
                 .orElseThrow(() -> new BusinessException("Attendance punch-in not found"));
+        if (attendance.getPunchInTime() == null) {
+            throw new BusinessException("Attendance punch-in not found");
+        }
         attendance.setPunchOutTime(request.punchOutTime());
-        attendance.setRemarks(request.remarks());
-        attendance.setMarkedByTeacher(lookupService.teacherByUserId(teacherUserId));
+        attendance.setRemarks(STATUS_PRESENT);
         notificationService.sendAttendancePunchOut(attendance.getStudent(), tokenRepository.findByStudentId(attendance.getStudent().getId()));
         return toResponse(attendance);
     }
@@ -68,20 +80,17 @@ public class AttendanceService {
     @Transactional
     public AttendanceResponse recordBiometricPunch(Student student, LocalDateTime punchTime) {
         LocalDate attendanceDate = punchTime.toLocalDate();
-        Teacher systemTeacher = teacherRepository.findByEmployeeCode("BOOTSTRAP-ADMIN")
-                .orElseThrow(() -> new BusinessException("System teacher not found"));
-
         StudentAttendance attendance = attendanceRepository.findByStudentIdAndAttendanceDate(student.getId(), attendanceDate)
                 .orElseGet(StudentAttendance::new);
 
         attendance.setStudent(student);
         attendance.setAttendanceDate(attendanceDate);
-        attendance.setMarkedByTeacher(systemTeacher);
 
         // Scenario 1: No punch in recorded yet today -> Record as Punch In
         if (attendance.getPunchInTime() == null) {
             attendance.setPunchInTime(punchTime);
             attendance.setPunchOutTime(null);
+            attendance.setRemarks(STATUS_PRESENT);
             StudentAttendance saved = attendanceRepository.save(attendance);
             notificationService.sendAttendancePunchIn(student, tokenRepository.findByStudentId(student.getId()));
             return toResponse(saved);
@@ -94,7 +103,7 @@ public class AttendanceService {
             // Constraint: Must be at least 90 minutes after the Punch In time
             if (minutesElapsed >= 90) {
                 attendance.setPunchOutTime(punchTime);
-                attendance.setMarkedByTeacher(systemTeacher);
+                attendance.setRemarks(STATUS_PRESENT);
                 attendanceRepository.save(attendance);
                 notificationService.sendAttendancePunchOut(student, tokenRepository.findByStudentId(student.getId()));
             } else {
@@ -109,12 +118,11 @@ public class AttendanceService {
     }
 
     @Transactional
-    public AttendanceResponse update(Long attendanceId, Long teacherUserId, AttendanceUpdateRequest request) {
+    public AttendanceResponse update(Long attendanceId, AttendanceUpdateRequest request) {
         StudentAttendance attendance = lookupService.attendance(attendanceId);
         attendance.setPunchInTime(request.punchInTime());
         attendance.setPunchOutTime(request.punchOutTime());
         attendance.setRemarks(request.remarks());
-        attendance.setMarkedByTeacher(lookupService.teacherByUserId(teacherUserId));
         return toResponse(attendance);
     }
 
@@ -151,8 +159,7 @@ public class AttendanceService {
                 attendance.getAttendanceDate(),
                 attendance.getPunchInTime(),
                 attendance.getPunchOutTime(),
-                attendance.getRemarks(),
-                attendance.getMarkedByTeacher().getId()
+                resolveStatus(attendance)
         );
     }
 
@@ -165,8 +172,22 @@ public class AttendanceService {
                 attendance.getAttendanceDate(),
                 attendance.getPunchInTime() == null ? null : attendance.getPunchInTime().toLocalTime().format(formatter),
                 attendance.getPunchOutTime() == null ? null : attendance.getPunchOutTime().toLocalTime().format(formatter),
-                "PRESENT",
+                resolveStatus(attendance),
                 attendance.getRemarks()
         );
+    }
+
+    private String resolveStatus(StudentAttendance attendance) {
+        String status = attendance.getRemarks();
+        if (status == null || status.isBlank()) {
+            return attendance.getPunchInTime() == null ? STATUS_ABSENT : STATUS_PRESENT;
+        }
+
+        String normalized = status.trim().toUpperCase(Locale.ENGLISH);
+        if (STATUS_PRESENT.equals(normalized) || STATUS_ABSENT.equals(normalized)) {
+            return normalized;
+        }
+
+        return attendance.getPunchInTime() == null ? STATUS_ABSENT : STATUS_PRESENT;
     }
 }

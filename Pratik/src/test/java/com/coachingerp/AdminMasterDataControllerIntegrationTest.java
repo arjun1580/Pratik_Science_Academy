@@ -17,21 +17,16 @@ import com.coachingerp.entity.Student;
 import com.coachingerp.entity.StudentAttendance;
 import com.coachingerp.entity.StudentBatchEnrollment;
 import com.coachingerp.entity.StudentDeviceToken;
-import com.coachingerp.entity.StudentExamMark;
 import com.coachingerp.entity.StudentFee;
-import com.coachingerp.entity.Teacher;
 import com.coachingerp.entity.users;
-import com.coachingerp.repository.ExamRepository;
 import com.coachingerp.repository.FeePaymentRepository;
 import com.coachingerp.repository.RefreshTokenRepository;
 import com.coachingerp.repository.StudentAttendanceRepository;
 import com.coachingerp.repository.StudentBatchEnrollmentRepository;
 import com.coachingerp.repository.StudentDeviceTokenRepository;
-import com.coachingerp.repository.StudentExamMarkRepository;
 import com.coachingerp.repository.StudentFeeRepository;
 import com.coachingerp.repository.StudentRepository;
 import com.coachingerp.repository.BatchRepository;
-import com.coachingerp.repository.TeacherRepository;
 import com.coachingerp.repository.UserRepository;
 import com.coachingerp.security.JwtService;
 import com.coachingerp.security.UserPrincipal;
@@ -67,8 +62,6 @@ class AdminMasterDataControllerIntegrationTest {
     @Autowired
     private StudentDeviceTokenRepository deviceTokenRepository;
     @Autowired
-    private StudentExamMarkRepository examMarkRepository;
-    @Autowired
     private FeePaymentRepository feePaymentRepository;
     @Autowired
     private StudentFeeRepository studentFeeRepository;
@@ -77,10 +70,6 @@ class AdminMasterDataControllerIntegrationTest {
     @Autowired
     private BatchRepository batchRepository;
     @Autowired
-    private TeacherRepository teacherRepository;
-    @Autowired
-    private ExamRepository examRepository;
-    @Autowired
     private UserRepository userRepository;
     @Autowired
     private JwtService jwtService;
@@ -88,21 +77,16 @@ class AdminMasterDataControllerIntegrationTest {
     private Long studentId;
     private Long studentUserId;
     private Long batchId;
-    private Long teacherId;
-    private Long examId;
     private String adminToken;
 
     @BeforeEach
     void setUp() {
         try { feePaymentRepository.deleteAllInBatch(); } catch (Exception e) {}
-        try { examMarkRepository.deleteAllInBatch(); } catch (Exception e) {}
         try { attendanceRepository.deleteAllInBatch(); } catch (Exception e) {}
         try { deviceTokenRepository.deleteAllInBatch(); } catch (Exception e) {}
         try { enrollmentRepository.deleteAllInBatch(); } catch (Exception e) {}
         try { studentFeeRepository.deleteAllInBatch(); } catch (Exception e) {}
         try { refreshTokenRepository.deleteAllInBatch(); } catch (Exception e) {}
-        try { examRepository.deleteAllInBatch(); } catch (Exception e) {}
-        try { teacherRepository.deleteAllInBatch(); } catch (Exception e) {}
         try { studentRepository.deleteAllInBatch(); } catch (Exception e) {}
         try { userRepository.deleteAllInBatch(); } catch (Exception e) {}
         try { batchRepository.deleteAllInBatch(); } catch (Exception e) {}
@@ -159,25 +143,6 @@ class AdminMasterDataControllerIntegrationTest {
         student = studentRepository.save(student);
         studentId = student.getId();
 
-        users teacherUser = new users();
-        teacherUser.setUsername("teacher-delete@test.com");
-        // email removed
-
-        teacherUser.setPassword("encoded");
-        teacherUser.setRole(Role.TEACHER);
-        teacherUser.setActive(true);
-        teacherUser = userRepository.save(teacherUser);
-
-        Teacher teacher = new Teacher();
-        teacher.setEmployeeCode("EMP-DELETE-1");
-        teacher.setFirstName("Teach");
-        teacher.setLastName("Er");
-        teacher.setPhone("8888888888");
-        teacher.setJoiningDate(LocalDate.of(2023, 1, 1));
-        teacher.setUser(teacherUser);
-        teacher = teacherRepository.save(teacher);
-        teacherId = teacher.getId();
-
         StudentFee fee = new StudentFee();
         fee.setStudent(student);
         fee.setBatch(batch);
@@ -195,7 +160,7 @@ class AdminMasterDataControllerIntegrationTest {
         attendance.setStudent(student);
         attendance.setAttendanceDate(LocalDate.of(2024, 2, 2));
         attendance.setPunchInTime(LocalDateTime.of(2024, 2, 2, 9, 0));
-        attendance.setMarkedByTeacher(teacher);
+
         attendanceRepository.save(attendance);
 
         StudentDeviceToken token = new StudentDeviceToken();
@@ -210,21 +175,6 @@ class AdminMasterDataControllerIntegrationTest {
         enrollment.setEnrollmentDate(LocalDate.of(2024, 1, 15));
         enrollment.setStatus(EnrollmentStatus.ACTIVE);
         enrollmentRepository.save(enrollment);
-
-        Exam exam = new Exam();
-        exam.setExamName("Midterm");
-        exam.setExamDate(LocalDate.of(2024, 3, 1));
-        exam.setBatch(batch);
-        exam.setTotalMarks(100);
-        exam.setCreatedByTeacher(teacher);
-        exam = examRepository.save(exam);
-        examId = exam.getId();
-
-        StudentExamMark mark = new StudentExamMark();
-        mark.setExam(exam);
-        mark.setStudent(student);
-        mark.setMarksObtained(new BigDecimal("78.50"));
-        examMarkRepository.save(mark);
 
         RefreshToken refreshToken = new RefreshToken();
         refreshToken.setToken("refresh-" + UUID.randomUUID());
@@ -249,11 +199,8 @@ class AdminMasterDataControllerIntegrationTest {
         org.junit.jupiter.api.Assertions.assertTrue(attendanceRepository.findByStudentIdOrderByAttendanceDateDesc(studentId).isEmpty());
         org.junit.jupiter.api.Assertions.assertTrue(deviceTokenRepository.findByStudentId(studentId).isEmpty());
         org.junit.jupiter.api.Assertions.assertTrue(enrollmentRepository.findByStudentId(studentId).isEmpty());
-        org.junit.jupiter.api.Assertions.assertTrue(examMarkRepository.findByStudentIdOrderByCreatedAtDesc(studentId).isEmpty());
         org.junit.jupiter.api.Assertions.assertTrue(refreshTokenRepository.findAll().isEmpty());
 
         org.junit.jupiter.api.Assertions.assertTrue(batchRepository.findById(batchId).isPresent());
-        org.junit.jupiter.api.Assertions.assertTrue(teacherRepository.findById(teacherId).isPresent());
-        org.junit.jupiter.api.Assertions.assertTrue(examRepository.findById(examId).isPresent());
     }
 }

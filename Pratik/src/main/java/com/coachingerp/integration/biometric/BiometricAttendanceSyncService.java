@@ -44,40 +44,23 @@ public class BiometricAttendanceSyncService {
         }
 
         long lastProcessedId = readLastProcessedId();
-        List<Long> pendingIds = biometricJdbcTemplate.queryForList(
-                "select top (" + properties.getBatchSize() + ") DevicelogID from " + properties.getTableName()
-                        + " where DevicelogID > ? order by DevicelogID desc",
-                Long.class,
+        List<BiometricPunchRow> pendingRows = biometricJdbcTemplate.query(
+                "select top (" + properties.getBatchSize() + ") DevicelogID, AttendanceID, PunchDate, PunchTime from "
+                        + properties.getTableName() + " where DevicelogID > ? order by DevicelogID asc",
+                this::mapRow,
                 lastProcessedId
         );
 
-        if (pendingIds.isEmpty()) {
+        if (pendingRows.isEmpty()) {
             return;
         }
+
         long newestProcessedId = lastProcessedId;
-        for (Long deviceLogId : pendingIds) {
-            BiometricPunchRow row = fetchRow(deviceLogId);
-            if (row == null) {
-                continue;
-            }
-            newestProcessedId = Math.max(newestProcessedId, row.DevicelogID());
+        for (BiometricPunchRow row : pendingRows) {
+            newestProcessedId = row.DevicelogID();
             processRow(row);
         }
         writeLastProcessedId(newestProcessedId);
-    }
-
-    private BiometricPunchRow fetchRow(long deviceLogId) {
-        List<BiometricPunchRow> rows = biometricJdbcTemplate.query(
-                "select DevicelogID, AttendanceID, PunchDate, PunchTime from " + properties.getTableName()
-                        + " where DevicelogID = ?",
-                this::mapRow,
-                deviceLogId
-        );
-        if (rows.isEmpty()) {
-            log.warn("Skipping biometric row {} because it could not be reloaded", deviceLogId);
-            return null;
-        }
-        return rows.get(0);
     }
 
     private void processRow(BiometricPunchRow row) {

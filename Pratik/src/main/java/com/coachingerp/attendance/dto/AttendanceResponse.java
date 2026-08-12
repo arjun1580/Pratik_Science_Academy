@@ -10,7 +10,6 @@ public record AttendanceResponse(
         LocalDate attendanceDate,
         LocalDateTime punchInTime,
         LocalDateTime punchOutTime,
-        String remarks,
-        Long markedByTeacherId
+        String remarks
 ) {
 }

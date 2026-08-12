@@ -38,6 +38,8 @@ springdoc:
     path: /swagger-ui.html
 
 app:
+  logging:
+    enable: true
   jwt:
     secret: VGhpc0lzQVN1ZmZpY2llbnRseUxvbmdCYXNlNjRTZWNyZXRGb3JKV1RBbmRTcHJpbmdCb290
     access-token-expiration: 15m

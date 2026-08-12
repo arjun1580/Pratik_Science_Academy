@@ -24,6 +24,6 @@ public class AuditLoggingInterceptor implements HandlerInterceptor {
         if (authentication != null && authentication.getPrincipal() instanceof UserPrincipal principal) {
             actor = principal.getUsername();
         }
-        log.info("audit actor={} method={} path={} status={}", actor, method, request.getRequestURI(), response.getStatus());
+        log.debug("audit actor={} method={} path={} status={}", actor, method, request.getRequestURI(), response.getStatus());
     }
 }
