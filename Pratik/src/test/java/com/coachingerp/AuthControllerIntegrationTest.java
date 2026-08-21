@@ -6,9 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.coachingerp.entity.Role;
 import com.coachingerp.entity.users;
-import com.coachingerp.repository.ExamRepository;
 import com.coachingerp.repository.RefreshTokenRepository;
-import com.coachingerp.repository.TeacherRepository;
 import com.coachingerp.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,26 +32,20 @@ class AuthControllerIntegrationTest {
     @Autowired
     private UserRepository userRepository;
     @Autowired
-    private ExamRepository examRepository;
-    @Autowired
     private RefreshTokenRepository refreshTokenRepository;
-    @Autowired
-    private TeacherRepository teacherRepository;
     @Autowired
     private PasswordEncoder passwordEncoder;
 
     @BeforeEach
     void setUp() {
-        try { examRepository.deleteAllInBatch(); } catch (Exception e) {}
-        try { teacherRepository.deleteAllInBatch(); } catch (Exception e) {}
         try { refreshTokenRepository.deleteAllInBatch(); } catch (Exception e) {}
         try { userRepository.deleteAllInBatch(); } catch (Exception e) {}
         users user = new users();
-        user.setUsername("teacher@test.com");
+        user.setUsername("admin@test.com");
         // email removed
 
         user.setPassword(passwordEncoder.encode("Password@123"));
-        user.setRole(Role.TEACHER);
+        user.setRole(Role.ADMIN);
         user.setActive(true);
         userRepository.save(user);
     }
@@ -61,16 +53,16 @@ class AuthControllerIntegrationTest {
     @Test
     void loginReturnsJwtTokens() throws Exception {
         mockMvc.perform(post("/api/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
                                 {
-                                  "username":"teacher@test.com",
+                                  "username":"admin@test.com",
                                   "password":"Password@123"
                                 }
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.accessToken").isNotEmpty())
                 .andExpect(jsonPath("$.data.refreshToken").isNotEmpty())
-                .andExpect(jsonPath("$.data.role").value("TEACHER"));
+                .andExpect(jsonPath("$.data.role").value("ADMIN"));
     }
 }

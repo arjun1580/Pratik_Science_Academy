@@ -19,7 +19,7 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
                                     FilterChain filterChain) throws ServletException, IOException {
         long startedAt = System.currentTimeMillis();
         filterChain.doFilter(request, response);
-        log.info("request method={} path={} status={} durationMs={}",
+        log.debug("request method={} path={} status={} durationMs={}",
                 request.getMethod(),
                 request.getRequestURI(),
                 response.getStatus(),

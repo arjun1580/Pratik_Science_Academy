@@ -11,11 +11,9 @@ import com.coachingerp.entity.Student;
 import com.coachingerp.entity.StudentFee;
 import com.coachingerp.entity.users;
 import com.coachingerp.repository.BatchRepository;
-import com.coachingerp.repository.ExamRepository;
 import com.coachingerp.repository.RefreshTokenRepository;
 import com.coachingerp.repository.StudentFeeRepository;
 import com.coachingerp.repository.StudentRepository;
-import com.coachingerp.repository.TeacherRepository;
 import com.coachingerp.repository.UserRepository;
 import com.coachingerp.security.JwtService;
 import com.coachingerp.security.UserPrincipal;
@@ -47,13 +45,9 @@ class StudentFeeIntegrationTest {
     @Autowired
     private BatchRepository batchRepository;
     @Autowired
-    private ExamRepository examRepository;
-    @Autowired
     private RefreshTokenRepository refreshTokenRepository;
     @Autowired
     private StudentFeeRepository studentFeeRepository;
-    @Autowired
-    private TeacherRepository teacherRepository;
     @Autowired
     private JwtService jwtService;
 
@@ -63,8 +57,6 @@ class StudentFeeIntegrationTest {
     void setUp() {
         try { studentFeeRepository.deleteAllInBatch(); } catch (Exception e) {}
         try { studentRepository.deleteAllInBatch(); } catch (Exception e) {}
-        try { examRepository.deleteAllInBatch(); } catch (Exception e) {}
-        try { teacherRepository.deleteAllInBatch(); } catch (Exception e) {}
         try { refreshTokenRepository.deleteAllInBatch(); } catch (Exception e) {}
         try { userRepository.deleteAllInBatch(); } catch (Exception e) {}
         try { batchRepository.deleteAllInBatch(); } catch (Exception e) {}

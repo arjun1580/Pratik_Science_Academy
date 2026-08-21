@@ -29,7 +29,7 @@ public class StudentAttendance extends BaseEntity {
     @Column(nullable = false,name = "attendance_date")
     private LocalDate attendanceDate;
 
-    @Column(nullable = false,name = "punch_in_time")
+    @Column(name = "punch_in_time", nullable = true)
     private LocalDateTime punchInTime;
 
     @Column(name = "punch_out_time")
@@ -37,8 +37,4 @@ public class StudentAttendance extends BaseEntity {
 
     @Column(length = 300)
     private String remarks;
-
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "marked_by_teacher_id", nullable = false)
-    private Teacher markedByTeacher;
 }

@@ -8,6 +8,7 @@ import com.coachingerp.repository.BiometricSyncStateRepository;
 import com.coachingerp.repository.StudentRepository;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -16,8 +17,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -37,7 +40,7 @@ public class BiometricAttendanceSyncService {
     private final AttendanceService attendanceService;
     private final BiometricSyncStateRepository syncStateRepository;
 
-    @Scheduled(fixedDelayString = "5",timeUnit = TimeUnit.SECONDS)
+    @Scheduled(fixedDelayString = "${app.biometric.poll-interval}", timeUnit = TimeUnit.SECONDS)
     public void syncNewBiometricPunches() {
         if (!properties.isEnabled()) {
             return;
@@ -60,6 +63,32 @@ public class BiometricAttendanceSyncService {
             if (row == null) {
                 continue;
             }
+            newestProcessedId = Math.max(newestProcessedId, row.DevicelogID());
+            processRow(row);
+        }
+        writeLastProcessedId(newestProcessedId);
+    }
+
+    @EventListener(ApplicationReadyEvent.class)
+    public void reconcileTodayBiometricPunches() {
+        if (!properties.isEnabled()) {
+            return;
+        }
+
+        LocalDate today = LocalDate.now();
+        List<BiometricPunchRow> todaysRows = biometricJdbcTemplate.query(
+                "select DevicelogID, AttendanceID, PunchDate, PunchTime from " + properties.getTableName()
+                        + " where cast(PunchDate as date) = ? order by DevicelogID asc",
+                this::mapRow,
+                java.sql.Date.valueOf(today)
+        );
+
+        if (todaysRows.isEmpty()) {
+            return;
+        }
+
+        long newestProcessedId = readLastProcessedId();
+        for (BiometricPunchRow row : todaysRows) {
             newestProcessedId = Math.max(newestProcessedId, row.DevicelogID());
             processRow(row);
         }

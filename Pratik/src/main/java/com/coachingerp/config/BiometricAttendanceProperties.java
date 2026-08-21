@@ -11,7 +11,7 @@ public class BiometricAttendanceProperties {
 
     private boolean enabled = false;
     private String tableName = "dbo.AttLog";
-    private String pollInterval = "5";
+    private long pollInterval = 50;
     private int batchSize = 15;
     private final DataSource datasource = new DataSource();
 
