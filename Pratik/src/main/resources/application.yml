@@ -47,8 +47,8 @@ app:
   biometric:
     enabled: false
     table-name: dbo.AttLogs
-    poll-interval: 5
-    batch-size: 150
+    poll-interval: 50
+    batch-size: 50
     datasource:
       url: jdbc:sqlserver://localhost:1433;databaseName=etimetracklite1;encrypt=true;trustServerCertificate=true
       username: sa
@@ -60,4 +60,3 @@ app:
   bootstrap:
     admin-username: admin@coachingerp.com
     admin-password: Admin@123
-

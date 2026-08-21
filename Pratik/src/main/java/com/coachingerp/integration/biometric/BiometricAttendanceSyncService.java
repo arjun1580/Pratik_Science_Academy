@@ -8,6 +8,7 @@ import com.coachingerp.repository.BiometricSyncStateRepository;
 import com.coachingerp.repository.StudentRepository;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -16,8 +17,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -37,30 +40,73 @@ public class BiometricAttendanceSyncService {
     private final AttendanceService attendanceService;
     private final BiometricSyncStateRepository syncStateRepository;
 
-    @Scheduled(fixedDelayString = "5",timeUnit = TimeUnit.SECONDS)
+    @Scheduled(fixedDelayString = "${app.biometric.poll-interval}", timeUnit = TimeUnit.SECONDS)
     public void syncNewBiometricPunches() {
         if (!properties.isEnabled()) {
             return;
         }
 
         long lastProcessedId = readLastProcessedId();
-        List<BiometricPunchRow> pendingRows = biometricJdbcTemplate.query(
-                "select top (" + properties.getBatchSize() + ") DevicelogID, AttendanceID, PunchDate, PunchTime from "
-                        + properties.getTableName() + " where DevicelogID > ? order by DevicelogID asc",
-                this::mapRow,
+        List<Long> pendingIds = biometricJdbcTemplate.queryForList(
+                "select top (" + properties.getBatchSize() + ") DevicelogID from " + properties.getTableName()
+                        + " where DevicelogID > ? order by DevicelogID desc",
+                Long.class,
                 lastProcessedId
         );
 
-        if (pendingRows.isEmpty()) {
+        if (pendingIds.isEmpty()) {
             return;
         }
-
         long newestProcessedId = lastProcessedId;
-        for (BiometricPunchRow row : pendingRows) {
-            newestProcessedId = row.DevicelogID();
+        for (Long deviceLogId : pendingIds) {
+            BiometricPunchRow row = fetchRow(deviceLogId);
+            if (row == null) {
+                continue;
+            }
+            newestProcessedId = Math.max(newestProcessedId, row.DevicelogID());
             processRow(row);
         }
         writeLastProcessedId(newestProcessedId);
+    }
+
+    @EventListener(ApplicationReadyEvent.class)
+    public void reconcileTodayBiometricPunches() {
+        if (!properties.isEnabled()) {
+            return;
+        }
+
+        LocalDate today = LocalDate.now();
+        List<BiometricPunchRow> todaysRows = biometricJdbcTemplate.query(
+                "select DevicelogID, AttendanceID, PunchDate, PunchTime from " + properties.getTableName()
+                        + " where cast(PunchDate as date) = ? order by DevicelogID asc",
+                this::mapRow,
+                java.sql.Date.valueOf(today)
+        );
+
+        if (todaysRows.isEmpty()) {
+            return;
+        }
+
+        long newestProcessedId = readLastProcessedId();
+        for (BiometricPunchRow row : todaysRows) {
+            newestProcessedId = Math.max(newestProcessedId, row.DevicelogID());
+            processRow(row);
+        }
+        writeLastProcessedId(newestProcessedId);
+    }
+
+    private BiometricPunchRow fetchRow(long deviceLogId) {
+        List<BiometricPunchRow> rows = biometricJdbcTemplate.query(
+                "select DevicelogID, AttendanceID, PunchDate, PunchTime from " + properties.getTableName()
+                        + " where DevicelogID = ?",
+                this::mapRow,
+                deviceLogId
+        );
+        if (rows.isEmpty()) {
+            log.warn("Skipping biometric row {} because it could not be reloaded", deviceLogId);
+            return null;
+        }
+        return rows.get(0);
     }
 
     private void processRow(BiometricPunchRow row) {
