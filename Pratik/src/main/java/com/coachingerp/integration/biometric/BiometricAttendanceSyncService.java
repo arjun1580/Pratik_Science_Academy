@@ -70,6 +70,7 @@ public class BiometricAttendanceSyncService {
     }
 
     @EventListener(ApplicationReadyEvent.class)
+    @Transactional
     public void reconcileTodayBiometricPunches() {
         if (!properties.isEnabled()) {
             return;
@@ -90,7 +91,21 @@ public class BiometricAttendanceSyncService {
         long newestProcessedId = readLastProcessedId();
         for (BiometricPunchRow row : todaysRows) {
             newestProcessedId = Math.max(newestProcessedId, row.DevicelogID());
-            processRow(row);
+            if (!StringUtils.hasText(row.AttendanceID())) {
+                log.warn("Skipping biometric row {} because attendance_id is blank", row.DevicelogID());
+                continue;
+            }
+
+            Student student = studentRepository.findByAttendanceId(row.AttendanceID()).orElse(null);
+            if (student == null) {
+                log.warn("Skipping biometric row {} because no student matched attendance_id={}", row.DevicelogID(), row.AttendanceID());
+                continue;
+            }
+
+            LocalDateTime punchTime = resolvePunchTime(row);
+            attendanceService.recordBiometricPunch(student, punchTime);
+            log.info("Reconciled biometric punch devicelogid={} attendanceId={} punchTime={}",
+                    row.DevicelogID(), row.AttendanceID(), punchTime);
         }
         writeLastProcessedId(newestProcessedId);
     }

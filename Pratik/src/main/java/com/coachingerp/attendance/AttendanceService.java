@@ -12,6 +12,7 @@ import com.coachingerp.notification.FirebaseNotificationService;
 import com.coachingerp.repository.StudentAttendanceRepository;
 import com.coachingerp.repository.StudentDeviceTokenRepository;
 import com.coachingerp.service.EntityLookupService;
+import java.time.Duration;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
@@ -29,6 +30,7 @@ public class AttendanceService {
 
     private static final String STATUS_PRESENT = "PRESENT";
     private static final String STATUS_ABSENT = "ABSENT";
+    private static final long MIN_PUNCH_OUT_GAP_MINUTES = 60;
 
     private final StudentAttendanceRepository attendanceRepository;
     private final StudentDeviceTokenRepository tokenRepository;
@@ -71,6 +73,9 @@ public class AttendanceService {
         if (attendance.getPunchInTime() == null) {
             throw new BusinessException("Attendance punch-in not found");
         }
+        if (!canMarkPunchOut(attendance.getPunchInTime(), request.punchOutTime())) {
+            throw new BusinessException("Punch-out must be at least 60 minutes after punch-in");
+        }
         attendance.setPunchOutTime(request.punchOutTime());
         attendance.setRemarks(STATUS_PRESENT);
         notificationService.sendAttendancePunchOut(attendance.getStudent(), tokenRepository.findByStudentId(attendance.getStudent().getId()));
@@ -98,16 +103,16 @@ public class AttendanceService {
 
         // Scenario 2: Student has punched in, but hasn't successfully punched out yet
         if (attendance.getPunchOutTime() == null) {
-            long minutesElapsed = java.time.Duration.between(attendance.getPunchInTime(), punchTime).toMinutes();
+            long minutesElapsed = Duration.between(attendance.getPunchInTime(), punchTime).toMinutes();
 
-            // Constraint: Must be at least 90 minutes after the Punch In time
-            if (minutesElapsed >= 90) {
+            // Constraint: Must be at least 60 minutes after the Punch In time
+            if (canMarkPunchOut(attendance.getPunchInTime(), punchTime)) {
                 attendance.setPunchOutTime(punchTime);
                 attendance.setRemarks(STATUS_PRESENT);
                 attendanceRepository.save(attendance);
                 notificationService.sendAttendancePunchOut(student, tokenRepository.findByStudentId(student.getId()));
             } else {
-                // If it's less than 90 minutes, we ignore it safely and log it for verification
+                // If it's less than 60 minutes, we ignore it safely and log it for verification
                 org.slf4j.LoggerFactory.getLogger(AttendanceService.class)
                         .warn("Ignored punch out for student {} (ID: {}). Only {} minutes elapsed since Punch In.",
                                 student.getFirstName(), student.getId(), minutesElapsed);
@@ -189,5 +194,9 @@ public class AttendanceService {
         }
 
         return attendance.getPunchInTime() == null ? STATUS_ABSENT : STATUS_PRESENT;
+    }
+
+    private boolean canMarkPunchOut(LocalDateTime punchInTime, LocalDateTime punchOutTime) {
+        return Duration.between(punchInTime, punchOutTime).toMinutes() >= MIN_PUNCH_OUT_GAP_MINUTES;
     }
 }
